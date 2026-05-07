@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital OPD Statistics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Prompt:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy1: #1a3a5c; --navy2: #2563a8; --orange: #f97316; --rose: #f43f5e;
+    --sky: #0ea5e9; --emerald: #10b981; --bg: #f0f4f8; --card: #ffffff;
+    --text: #1e293b; --muted: #64748b; --border: #e2e8f0;
+    --c1: #3b82f6; --c2: #f97316;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 6px rgba(0,0,0,0.05);
+  }
+  html, body { height: 100%; width: 100%; font-family: 'Sarabun', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+  #root { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  /* HEADER */
+  #header { height: 48px; background: linear-gradient(90deg, var(--navy1) 0%, var(--navy2) 100%); display: flex; align-items: center; padding: 0 14px; gap: 8px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2); z-index: 10; }
+  .logo { font-size: 20px; flex-shrink: 0; }
+  .hosp-name { font-family: 'Prompt', sans-serif; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.9); flex-shrink: 0; white-space: nowrap; }
+  #headerTitle { flex: 1; text-align: center; font-family: 'Prompt', sans-serif; font-size: 13px; font-weight: 700; color: var(--orange); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .bdms-badge { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; letter-spacing: 0.5px; }
+  #refreshBtn { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; transition: background 0.2s; }
+  #refreshBtn:hover { background: rgba(255,255,255,0.28); }
+  #refreshBtn.spinning { animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* TABS */
+  #modeTabs { height: 38px; background: linear-gradient(90deg, var(--navy1) 0%, var(--navy2) 100%); display: flex; align-items: flex-end; padding: 0 14px; gap: 4px; flex-shrink: 0; }
+  .mode-tab { padding: 5px 14px; font-size: 11px; font-weight: 600; cursor: pointer; border-radius: 6px 6px 0 0; border: none; transition: all 0.2s; color: rgba(255,255,255,0.55); background: transparent; font-family: 'Sarabun', sans-serif; }
+  .mode-tab.active { background: var(--bg); color: var(--navy1); font-weight: 700; }
+
+  /* DEMO WARNING */
+  #demoWarning { display: none; background: linear-gradient(90deg,#fef3c7,#fde68a); border-bottom: 1px solid #fbbf24; padding: 3px 14px; font-size: 11px; font-weight: 600; color: #92400e; flex-shrink: 0; align-items: center; gap: 6px; }
+  #demoWarning.show { display: flex; }
+
+  /* FILTER BAR */
+  #filterBar { height: 38px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 10px; gap: 7px; flex-shrink: 0; box-shadow: var(--shadow); }
+  .fb { display: flex; align-items: center; gap: 7px; width: 100%; }
+  .fb label { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .fb select { height: 26px; border: 1px solid var(--border); border-radius: 5px; font-size: 11px; font-family: 'Sarabun', sans-serif; padding: 0 5px; color: var(--text); background: #f8fafc; outline: none; }
+  .fb select:focus { border-color: var(--navy2); }
+  .btn-apply { height: 26px; padding: 0 13px; background: linear-gradient(90deg,var(--orange),#ea6c0a); color: #fff; border: none; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: 'Sarabun', sans-serif; }
+  .btn-apply:hover { opacity: 0.85; }
+  .btn-reset { height: 26px; padding: 0 10px; background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'Sarabun', sans-serif; }
+  .btn-reset:hover { background: var(--border); }
+  #showingLabel { margin-left: auto; font-size: 11px; color: var(--navy2); font-weight: 600; background: rgba(37,99,168,0.08); padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+  .fsep { width: 1px; height: 18px; background: var(--border); }
+
+  /* MAIN */
+  #mainContent { flex: 1; overflow: hidden; display: flex; flex-direction: column; padding: 5px 7px; gap: 5px; }
+
+  /* KPI ROW */
+  #kpiRow { height: 80px; flex-shrink: 0; display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+  .kpi-card { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); display: flex; align-items: center; padding: 0 12px; gap: 10px; border-left: 4px solid var(--orange); }
+  .kpi-icon { font-size: 20px; flex-shrink: 0; }
+  .kpi-body { flex: 1; min-width: 0; }
+  .kpi-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+  .kpi-value { font-size: 21px; font-family: 'Prompt', sans-serif; font-weight: 700; line-height: 1.1; color: var(--text); }
+  .kpi-sub { font-size: 10px; color: var(--muted); }
+  .kpi-badge { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 10px; flex-shrink: 0; background: #d1fae5; color: #065f46; }
+  /* Compare KPI */
+  .kpi-card.compare { flex-direction: column; align-items: stretch; padding: 5px 10px; gap: 2px; }
+  .cmp-top { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .cmp-row { display: flex; align-items: center; gap: 3px; margin-top: 3px; }
+  .cmp-col { flex: 1; text-align: center; }
+  .cmp-col-lbl { font-size: 8px; font-weight: 700; }
+  .cmp-col-val { font-size: 15px; font-family: 'Prompt', sans-serif; font-weight: 700; }
+  .cmp-div { width: 1px; background: var(--border); align-self: stretch; }
+  .cmp-delta { flex: 0 0 auto; text-align: center; font-size: 11px; font-weight: 700; padding: 0 5px; }
+  .y25 { color: var(--c1); } .y26 { color: var(--c2); }
+  .delta-up { color: #059669; } .delta-dn { color: #dc2626; }
+
+  /* TREND */
+  #trendRow { height: 110px; flex-shrink: 0; background: var(--card); border-radius: 8px; box-shadow: var(--shadow); padding: 5px 12px; }
+  .trend-title { font-size: 10px; font-weight: 700; color: var(--navy1); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+  .trend-wrap { position: relative; height: 88px; }
+
+  /* CHARTS GRID */
+  #chartsGrid { flex: 1; overflow: hidden; display: grid; grid-template-rows: 1fr 1fr; gap: 5px; }
+  .charts-row { display: grid; gap: 5px; overflow: hidden; }
+  .row1 { grid-template-columns: repeat(5,1fr); }
+  .row2 { grid-template-columns: 1fr 1fr; }
+  .chart-card { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; padding: 5px 7px; }
+  .chart-title { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--navy1); flex-shrink: 0; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; }
+  .chart-wrap { flex: 1; position: relative; min-height: 0; }
+
+  /* Disease Table */
+  #diseaseTableWrap { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  #diseaseTableWrap::-webkit-scrollbar { width: 4px; }
+  #diseaseTableWrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  #diseaseTable { width: 100%; border-collapse: collapse; font-size: 10px; }
+  #diseaseTable thead th { position: sticky; top: 0; background: var(--navy1); color: #fff; padding: 4px 5px; text-align: left; font-size: 9px; font-weight: 700; cursor: pointer; z-index: 2; }
+  #diseaseTable thead th:hover { background: var(--navy2); }
+  #diseaseTable tbody tr { border-bottom: 1px solid var(--border); }
+  #diseaseTable tbody tr:nth-child(1) { background: #fef9c3; }
+  #diseaseTable tbody tr:nth-child(2) { background: #f1f5f9; }
+  #diseaseTable tbody tr:nth-child(3) { background: #fef2f2; }
+  #diseaseTable tbody td { padding: 3px 5px; }
+  .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; font-size: 9px; font-weight: 700; }
+  .r1 { background: #f59e0b; color: #fff; } .r2 { background: #94a3b8; color: #fff; } .r3 { background: #b45309; color: #fff; } .rn { background: var(--border); color: var(--muted); }
+
+  /* Donut pair */
+  .donut-pair { display: flex; gap: 3px; flex: 1; min-height: 0; }
+  .donut-side { flex: 1; position: relative; display: flex; flex-direction: column; }
+
+  /* LOADING */
+  #loadingOverlay { position: fixed; inset: 0; background: rgba(26,58,92,0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; gap: 14px; }
+  .spinner { width: 42px; height: 42px; border: 4px solid rgba(255,255,255,0.2); border-top-color: var(--orange); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .load-txt { font-family: 'Prompt', sans-serif; font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.9); }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="load-txt">Loading OPD Data…</div>
+</div>
+
+<div id="root">
+  <!-- HEADER -->
+  <div id="header">
+    <span class="logo">🏥</span>
+    <span class="hosp-name">Hospital</span>
+    <div id="headerTitle">OPD Statistics Report</div>
+    <div class="header-right">
+      <span class="bdms-badge">BDMS</span>
+      <button id="refreshBtn" onclick="refreshData()" title="Refresh">↻</button>
+    </div>
+  </div>
+
+  <!-- MODE TABS -->
+  <div id="modeTabs">
+    <button class="mode-tab active" id="tabSingle" onclick="switchMode('single')">🗓️ Single Period View</button>
+    <button class="mode-tab" id="tabCompare" onclick="switchMode('compare')">📊 Year Comparison View</button>
+  </div>
+
+  <!-- DEMO WARNING -->
+  <div id="demoWarning">⚠️ Google Sheet unreachable — displaying <strong style="margin:0 3px;">Demo Data</strong>. Update SHEET_CSV_URL to connect live data.</div>
+
+  <!-- FILTER BAR -->
+  <div id="filterBar">
+    <div class="fb" id="filterSingle">
+      <label>Year</label><select id="fYear"></select>
+      <div class="fsep"></div>
+      <label>From</label>
+      <select id="fMonthFrom"><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select>
+      <label>To</label>
+      <select id="fMonthTo"><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select>
+      <div class="fsep"></div>
+      <label>Dept</label><select id="fDept"></select>
+      <button class="btn-apply" onclick="applyFilter()">Apply</button>
+      <button class="btn-reset" onclick="resetFilter()">Reset</button>
+      <span id="showingLabel">Showing: All</span>
+    </div>
+    <div class="fb" id="filterCompare" style="display:none;">
+      <label>From</label>
+      <select id="cMonthFrom"><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select>
+      <label>To</label>
+      <select id="cMonthTo"><option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">May</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Aug</option><option value="9">Sep</option><option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option></select>
+      <div class="fsep"></div>
+      <label>Dept</label><select id="cDept"></select>
+      <div class="fsep"></div>
+      <label style="display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="chk2025" checked> <span class="y25" style="font-weight:700;">2025</span></label>
+      <label style="display:flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="chk2026" checked> <span class="y26" style="font-weight:700;">2026</span></label>
+      <button class="btn-apply" onclick="applyCompare()">Apply</button>
+      <button class="btn-reset" onclick="resetCompare()">Reset</button>
+      <span id="showingLabelCmp" style="margin-left:auto;font-size:11px;color:var(--navy2);font-weight:600;background:rgba(37,99,168,0.08);padding:3px 10px;border-radius:20px;white-space:nowrap;"></span>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="mainContent">
+    <!-- KPI ROW -->
+    <div id="kpiRow">
+      <div class="kpi-card" style="border-left-color:var(--orange)">
+        <span class="kpi-icon">📊</span>
+        <div class="kpi-body"><div class="kpi-label">Total OPD Cases</div><div class="kpi-value" id="kv0">—</div><div class="kpi-sub" id="ks0">All departments</div></div>
+        <span class="kpi-badge" id="kb0" style="display:none"></span>
+      </div>
+      <div class="kpi-card" style="border-left-color:var(--rose)">
+        <span class="kpi-icon">🏥</span>
+        <div class="kpi-body"><div class="kpi-label">Admit Cases</div><div class="kpi-value" id="kv1">—</div><div class="kpi-sub" id="ks1">Admit rate</div></div>
+        <span class="kpi-badge" id="kb1" style="display:none"></span>
+      </div>
+      <div class="kpi-card" style="border-left-color:var(--sky)">
+        <span class="kpi-icon">👨</span>
+        <div class="kpi-body"><div class="kpi-label">Male Patients</div><div class="kpi-value" id="kv2">—</div><div class="kpi-sub" id="ks2">Gender breakdown</div></div>
+        <span class="kpi-badge" id="kb2" style="display:none"></span>
+      </div>
+      <div class="kpi-card" style="border-left-color:var(--emerald)">
+        <span class="kpi-icon">👩</span>
+        <div class="kpi-body"><div class="kpi-label">Female Patients</div><div class="kpi-value" id="kv3">—</div><div class="kpi-sub" id="ks3">Gender breakdown</div></div>
+        <span class="kpi-badge" id="kb3" style="display:none"></span>
+      </div>
+    </div>
+
+    <!-- TREND ROW -->
+    <div id="trendRow">
+      <div class="trend-title" id="trendTitle">Monthly Trend — Total OPD &amp; Admissions</div>
+      <div class="trend-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+
+    <!-- CHARTS GRID -->
+    <div id="chartsGrid">
+      <div class="charts-row row1" id="chartsRow1">
+        <div class="chart-card"><div class="chart-title">Case Type</div><div class="chart-wrap"><canvas id="donut0"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Gender</div><div class="chart-wrap"><canvas id="donut1"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Tariff</div><div class="chart-wrap"><canvas id="donut2"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Payment Method</div><div class="chart-wrap"><canvas id="donut3"></canvas></div></div>
+        <div class="chart-card"><div class="chart-title">Department</div><div class="chart-wrap"><canvas id="donut4"></canvas></div></div>
+      </div>
+      <div class="charts-row row2">
+        <div class="chart-card"><div class="chart-title">Age Group Distribution</div><div class="chart-wrap"><canvas id="barAge"></canvas></div></div>
+        <div class="chart-card">
+          <div class="chart-title"><span>Top 10 Diseases</span><span style="font-size:8px;color:var(--muted);font-weight:400;text-transform:none;">Click column to sort</span></div>
+          <div id="diseaseTableWrap">
+            <table id="diseaseTable">
+              <thead><tr><th onclick="sortDisease('rank')">#</th><th onclick="sortDisease('name')">Disease</th><th onclick="sortDisease('count')">Count ↕</th></tr></thead>
+              <tbody id="diseaseTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSdyYvWBc6uw64ApZOcM3yO5djSXLkhhErD8HxqCPpgJTaQKf_BQdGqk_9Ze9Yg_YiyrH8REjYwpzoB/pub?gid=0&single=true&output=csv';
+const PALETTE = ['#3b82f6','#f97316','#10b981','#8b5cf6','#f43f5e','#06b6d4','#eab308','#84cc16','#ec4899','#64748b'];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DEPT_KEYS = ['Pediatrics','Medicine','OB_GYN','Health_Promotion','Wound_Care','Mobile_Checkup','Surgery','ENT','GI_Liver','Others'];
+
+let allData = [];
+let charts = {};
+let mode = 'single';
+let diseaseSort = { key: 'count', asc: false };
+let lastDiseases = [];
+
+// ============================================================
+// FETCH
+// ============================================================
+async function fetchData() {
+  showLoading(true);
+  try {
+    const r = await fetch(SHEET_CSV_URL, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const txt = await r.text();
+    allData = parseCSV(txt);
+    if (!allData.length) throw new Error('empty');
+    document.getElementById('demoWarning').classList.remove('show');
+  } catch(e) {
+    console.warn('Fetch failed:', e);
+    allData = generateDemoData();
+    document.getElementById('demoWarning').classList.add('show');
+  }
+  populateDropdowns();
+  if (mode === 'single') applyFilter(); else applyCompare();
+  showLoading(false);
+}
+
+function showLoading(on) {
+  document.getElementById('loadingOverlay').style.display = on ? 'flex' : 'none';
+  document.getElementById('refreshBtn').classList.toggle('spinning', on);
+}
+
+async function refreshData() { await fetchData(); }
+
+// ============================================================
+// PARSE CSV
+// ============================================================
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  const hdrs = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g,''));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = splitCSV(lines[i]);
+    if (cols.length < 3) continue;
+    const o = {};
+    hdrs.forEach((h, j) => { o[h] = (cols[j]||'').trim().replace(/^"|"$/g,''); });
+    const d = parseDate(o.Date || o.date || '');
+    if (!d) continue;
+    o._date = d; o._year = d.getFullYear(); o._month = d.getMonth()+1;
+    const n = k => parseInt(o[k])||0;
+    o._total=n('Total_OPD_Cases'); o._admit=n('Admit_Cases');
+    o._male=n('Gender_Male'); o._female=n('Gender_Female'); o._unk=n('Gender_Unknown');
+    o._old=n('Case_Type_Old'); o._new=n('Case_Type_New');
+    o._res=n('Tariff_Resident'); o._exp=n('Tariff_Expat'); o._tour=n('Tariff_Tourist');
+    o._pLoc=n('Payment_Local'); o._pIns=n('Payment_Insurance'); o._pCon=n('Payment_Contract');
+    o._pWel=n('Payment_Welfare'); o._pSel=n('Payment_Selfpay'); o._pJap=n('Payment_Japan');
+    o._pCo=n('Payment_CO_Staff'); o._pWD=n('Payment_Welfare_Doctor'); o._pOth=n('Payment_Others');
+    o._dPed=n('Dept_Pediatrics'); o._dMed=n('Dept_Medicine'); o._dOB=n('Dept_OB_GYN');
+    o._dHP=n('Dept_Health_Promotion'); o._dWC=n('Dept_Wound_Care'); o._dMC=n('Dept_Mobile_Checkup');
+    o._dSur=n('Dept_Surgery'); o._dENT=n('Dept_ENT'); o._dGI=n('Dept_GI_Liver'); o._dOth=n('Dept_Others');
+    o._a0=n('Age_under4'); o._a1=n('Age_4_14'); o._a2=n('Age_15_24'); o._a3=n('Age_25_34');
+    o._a4=n('Age_35_44'); o._a5=n('Age_45_54'); o._a6=n('Age_55_64'); o._a7=n('Age_65_74'); o._a8=n('Age_over74');
+    o._dNames=(o.Disease_Name||'').split('|').map(s=>s.trim()).filter(Boolean);
+    o._dCounts=(o.Disease_Count||'').split('|').map(s=>parseInt(s)||0);
+    rows.push(o);
+  }
+  return rows;
+}
+
+function splitCSV(line) {
+  const r=[]; let cur='', inQ=false;
+  for(const c of line){ if(c==='"'){inQ=!inQ}else if(c===','&&!inQ){r.push(cur);cur=''}else{cur+=c} }
+  r.push(cur); return r;
+}
+
+function parseDate(s) {
+  s = s.trim();
+  let m;
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if(m) return new Date(+m[3],+m[2]-1,+m[1]);
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+  m = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+
+// ============================================================
+// DEMO DATA
+// ============================================================
+function generateDemoData() {
+  const rows = [];
+  const diseases = ['URI','Hypertension','Diabetes Mellitus','Gastroenteritis','Back Pain','Asthma','Influenza','Dermatitis','Anxiety Disorder','Osteoarthritis'];
+  for(let year=2025;year<=2026;year++){
+    for(let month=1;month<=12;month++){
+      for(let day=1;day<=28;day+=3){
+        const base = 75 + Math.round(Math.sin(month/1.8)*18) + Math.round(Math.random()*25);
+        const total = base + (year===2026?12:0);
+        const admit = Math.round(total*(0.05+Math.random()*0.03));
+        const male = Math.round(total*(0.43+Math.random()*0.05));
+        const female = total - male - Math.round(total*0.01);
+        rows.push({
+          _date:new Date(year,month-1,day), _year:year, _month:month,
+          _total:total, _admit:admit, _male:male, _female:female, _unk:Math.round(total*0.01),
+          _old:Math.round(total*0.62), _new:Math.round(total*0.38),
+          _res:Math.round(total*0.52), _exp:Math.round(total*0.31), _tour:Math.round(total*0.17),
+          _pLoc:Math.round(total*0.21), _pIns:Math.round(total*0.24), _pCon:Math.round(total*0.14),
+          _pWel:Math.round(total*0.11), _pSel:Math.round(total*0.14), _pJap:Math.round(total*0.06),
+          _pCo:Math.round(total*0.03), _pWD:Math.round(total*0.04), _pOth:Math.round(total*0.03),
+          _dPed:Math.round(total*0.15), _dMed:Math.round(total*0.21), _dOB:Math.round(total*0.1),
+          _dHP:Math.round(total*0.08), _dWC:Math.round(total*0.05), _dMC:Math.round(total*0.04),
+          _dSur:Math.round(total*0.12), _dENT:Math.round(total*0.09), _dGI:Math.round(total*0.09), _dOth:Math.round(total*0.07),
+          _a0:Math.round(total*0.08), _a1:Math.round(total*0.1), _a2:Math.round(total*0.09),
+          _a3:Math.round(total*0.12), _a4:Math.round(total*0.14), _a5:Math.round(total*0.15),
+          _a6:Math.round(total*0.13), _a7:Math.round(total*0.1), _a8:Math.round(total*0.09),
+          _dNames:diseases, _dCounts:diseases.map(()=>Math.round(3+Math.random()*14))
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+// ============================================================
+// DROPDOWNS
+// ============================================================
+function populateDropdowns() {
+  const years = [...new Set(allData.map(r=>r._year))].sort();
+  const ys = document.getElementById('fYear');
+  ys.innerHTML = years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  ys.value = years[years.length-1];
+  const now = new Date();
+  document.getElementById('fMonthTo').value = now.getMonth()+1;
+  document.getElementById('cMonthTo').value = now.getMonth()+1;
+  const depts = ['All',...DEPT_KEYS];
+  const dHTML = depts.map(d=>`<option value="${d}">${d.replace(/_/g,' ')}</option>`).join('');
+  document.getElementById('fDept').innerHTML = dHTML;
+  document.getElementById('cDept').innerHTML = dHTML;
+}
+
+// ============================================================
+// FILTER
+// ============================================================
+function filterData(data, {year, monthFrom, monthTo, dept}) {
+  return data.filter(r => {
+    if(year && r._year !== +year) return false;
+    if(monthFrom && r._month < +monthFrom) return false;
+    if(monthTo && r._month > +monthTo) return false;
+    if(dept && dept !== 'All') {
+      const map = {Pediatrics:'_dPed',Medicine:'_dMed',OB_GYN:'_dOB',Health_Promotion:'_dHP',
+        Wound_Care:'_dWC',Mobile_Checkup:'_dMC',Surgery:'_dSur',ENT:'_dENT',GI_Liver:'_dGI',Others:'_dOth'};
+      if((r[map[dept]]||0)===0) return false;
+    }
+    return true;
+  });
+}
+
+// ============================================================
+// AGGREGATE
+// ============================================================
+function agg(rows) {
+  const s = k => rows.reduce((t,r)=>t+(r[k]||0),0);
+  const dm = {};
+  rows.forEach(r=>{
+    (r._dNames||[]).forEach((n,i)=>{ dm[n]=(dm[n]||0)+(r._dCounts[i]||0); });
+  });
+  const diseases = Object.entries(dm).map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count).slice(0,10);
+  return {
+    total:s('_total'), admit:s('_admit'), male:s('_male'), female:s('_female'), unk:s('_unk'),
+    old:s('_old'), new:s('_new'),
+    res:s('_res'), exp:s('_exp'), tour:s('_tour'),
+    pLoc:s('_pLoc'), pIns:s('_pIns'), pCon:s('_pCon'), pWel:s('_pWel'), pSel:s('_pSel'),
+    pJap:s('_pJap'), pCo:s('_pCo'), pWD:s('_pWD'), pOth:s('_pOth'),
+    dPed:s('_dPed'), dMed:s('_dMed'), dOB:s('_dOB'), dHP:s('_dHP'), dWC:s('_dWC'),
+    dMC:s('_dMC'), dSur:s('_dSur'), dENT:s('_dENT'), dGI:s('_dGI'), dOth:s('_dOth'),
+    a:[s('_a0'),s('_a1'),s('_a2'),s('_a3'),s('_a4'),s('_a5'),s('_a6'),s('_a7'),s('_a8')],
+    diseases
+  };
+}
+
+function buildTrend(rows, mf, mt) {
+  const ms=[], totals=[], admits=[];
+  for(let m=+mf;m<=+mt;m++){
+    const sub = rows.filter(r=>r._month===m);
+    ms.push(MONTHS[m-1]);
+    totals.push(sub.reduce((t,r)=>t+r._total,0));
+    admits.push(sub.reduce((t,r)=>t+r._admit,0));
+  }
+  return {ms, totals, admits};
+}
+
+// ============================================================
+// MODE SWITCH
+// ============================================================
+function switchMode(m) {
+  mode = m;
+  document.getElementById('tabSingle').classList.toggle('active', m==='single');
+  document.getElementById('tabCompare').classList.toggle('active', m==='compare');
+  document.getElementById('filterSingle').style.display = m==='single'?'flex':'none';
+  document.getElementById('filterCompare').style.display = m==='compare'?'flex':'none';
+  if(m==='single'){ restoreSingleUI(); applyFilter(); }
+  else { buildCompareUI(); applyCompare(); }
+}
+
+// ============================================================
+// SINGLE MODE
+// ============================================================
+function restoreSingleUI() {
+  document.getElementById('kpiRow').innerHTML = `
+    <div class="kpi-card" style="border-left-color:var(--orange)"><span class="kpi-icon">📊</span><div class="kpi-body"><div class="kpi-label">Total OPD Cases</div><div class="kpi-value" id="kv0">—</div><div class="kpi-sub" id="ks0">All departments</div></div><span class="kpi-badge" id="kb0" style="display:none"></span></div>
+    <div class="kpi-card" style="border-left-color:var(--rose)"><span class="kpi-icon">🏥</span><div class="kpi-body"><div class="kpi-label">Admit Cases</div><div class="kpi-value" id="kv1">—</div><div class="kpi-sub" id="ks1">Admit rate</div></div><span class="kpi-badge" id="kb1" style="display:none"></span></div>
+    <div class="kpi-card" style="border-left-color:var(--sky)"><span class="kpi-icon">👨</span><div class="kpi-body"><div class="kpi-label">Male Patients</div><div class="kpi-value" id="kv2">—</div><div class="kpi-sub" id="ks2">Gender breakdown</div></div><span class="kpi-badge" id="kb2" style="display:none"></span></div>
+    <div class="kpi-card" style="border-left-color:var(--emerald)"><span class="kpi-icon">👩</span><div class="kpi-body"><div class="kpi-label">Female Patients</div><div class="kpi-value" id="kv3">—</div><div class="kpi-sub" id="ks3">Gender breakdown</div></div><span class="kpi-badge" id="kb3" style="display:none"></span></div>
+  `;
+  document.getElementById('chartsRow1').innerHTML = `
+    <div class="chart-card"><div class="chart-title">Case Type</div><div class="chart-wrap"><canvas id="donut0"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title">Gender</div><div class="chart-wrap"><canvas id="donut1"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title">Tariff</div><div class="chart-wrap"><canvas id="donut2"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title">Payment Method</div><div class="chart-wrap"><canvas id="donut3"></canvas></div></div>
+    <div class="chart-card"><div class="chart-title">Department</div><div class="chart-wrap"><canvas id="donut4"></canvas></div></div>
+  `;
+  const thead = document.querySelector('#diseaseTable thead tr');
+  if(thead) thead.innerHTML = `<th onclick="sortDisease('rank')">#</th><th onclick="sortDisease('name')">Disease</th><th onclick="sortDisease('count')">Count ↕</th>`;
+}
+
+function applyFilter() {
+  const year = document.getElementById('fYear').value;
+  const mf = document.getElementById('fMonthFrom').value;
+  const mt = document.getElementById('fMonthTo').value;
+  const dept = document.getElementById('fDept').value;
+  const rows = filterData(allData, {year, monthFrom:mf, monthTo:mt, dept});
+  const a = agg(rows);
+  const trend = buildTrend(rows, mf, mt);
+
+  document.getElementById('headerTitle').textContent = `OPD Statistics Report — ${MONTHS[mf-1]}–${MONTHS[mt-1]} ${year}`;
+  document.getElementById('showingLabel').textContent = `Showing: ${MONTHS[mf-1]} – ${MONTHS[mt-1]} ${year}`;
+
+  const ar = a.total ? ((a.admit/a.total)*100).toFixed(1) : '0.0';
+  setKPI(0, fmt(a.total), 'All departments');
+  setKPI(1, fmt(a.admit), `Admit rate: ${ar}%`, ar+'%');
+  setKPI(2, fmt(a.male), a.total?((a.male/a.total)*100).toFixed(1)+'% of total':'');
+  setKPI(3, fmt(a.female), a.total?((a.female/a.total)*100).toFixed(1)+'% of total':'');
+
+  document.getElementById('trendTitle').textContent = 'Monthly Trend — Total OPD & Admissions';
+  renderLine('trendChart', trend.ms, [
+    {label:'Total OPD', data:trend.totals, borderColor:'#f97316', backgroundColor:'rgba(249,115,22,0.1)', fill:true, tension:0.4, pointRadius:3, pointHoverRadius:5},
+    {label:'Admissions', data:trend.admits, borderColor:'#f43f5e', backgroundColor:'transparent', fill:false, tension:0.4, borderDash:[5,3], pointRadius:3, pointHoverRadius:5}
+  ]);
+
+  renderDonut('donut0',['Old','New'],[a.old,a.new],PALETTE);
+  renderDonut('donut1',['Male','Female','Unknown'],[a.male,a.female,a.unk],PALETTE);
+  renderDonut('donut2',['Resident','Expat','Tourist'],[a.res,a.exp,a.tour],PALETTE);
+  renderDonut('donut3',['Local','Insurance','Contract','Welfare','Selfpay','Japan','CO Staff','Wel.Dr','Others'],
+    [a.pLoc,a.pIns,a.pCon,a.pWel,a.pSel,a.pJap,a.pCo,a.pWD,a.pOth],PALETTE);
+  renderDonut('donut4',['Ped','Med','OB','HP','WC','MC','Sur','ENT','GI','Others'],
+    [a.dPed,a.dMed,a.dOB,a.dHP,a.dWC,a.dMC,a.dSur,a.dENT,a.dGI,a.dOth],PALETTE);
+
+  renderBar('barAge',['<4','4-14','15-24','25-34','35-44','45-54','55-64','65-74','>74'],a.a,'#0d9488');
+  lastDiseases = a.diseases;
+  renderDiseaseTable(a.diseases);
+}
+
+function setKPI(i, val, sub, badge) {
+  document.getElementById('kv'+i).textContent = val;
+  document.getElementById('ks'+i).textContent = sub;
+  const kb = document.getElementById('kb'+i);
+  if(!kb) return;
+  if(badge){ kb.textContent=badge; kb.style.display=''; } else { kb.style.display='none'; }
+}
+
+function resetFilter() {
+  const ys = document.getElementById('fYear');
+  ys.value = ys.options[ys.options.length-1].value;
+  document.getElementById('fMonthFrom').value=1;
+  document.getElementById('fMonthTo').value=12;
+  document.getElementById('fDept').value='All';
+  applyFilter();
+}
+
+// ============================================================
+// COMPARE MODE
+// ============================================================
+function buildCompareUI() {
+  const colors = ['var(--orange)','var(--rose)','var(--sky)','var(--emerald)'];
+  const labels = ['📊 Total OPD','🏥 Admit Cases','👨 Male Patients','👩 Female Patients'];
+  document.getElementById('kpiRow').innerHTML = labels.map((lbl,i)=>`
+    <div class="kpi-card compare" style="border-left-color:${colors[i]}">
+      <div class="cmp-top">${lbl}</div>
+      <div class="cmp-row">
+        <div class="cmp-col"><div class="cmp-col-lbl y25">2025</div><div class="cmp-col-val y25" id="ck${i}_25">—</div></div>
+        <div class="cmp-div"></div>
+        <div class="cmp-col"><div class="cmp-col-lbl y26">2026</div><div class="cmp-col-val y26" id="ck${i}_26">—</div></div>
+        <div class="cmp-div"></div>
+        <div class="cmp-delta" id="ck${i}_d">—</div>
+      </div>
+    </div>`).join('');
+
+  const pairTitles = ['Case Type','Gender','Tariff','Payment','Department'];
+  document.getElementById('chartsRow1').innerHTML = pairTitles.map((t,i)=>`
+    <div class="chart-card">
+      <div class="chart-title"><span>${t}</span><span style="display:flex;gap:5px;"><span class="y25" style="font-size:8px;font-weight:700;">● 2025</span><span class="y26" style="font-size:8px;font-weight:700;">● 2026</span></span></div>
+      <div class="donut-pair" id="pair${i}">
+        <div class="donut-side"><div class="chart-wrap"><canvas id="dp${i}_25"></canvas></div></div>
+        <div class="donut-side"><div class="chart-wrap"><canvas id="dp${i}_26"></canvas></div></div>
+      </div>
+    </div>`).join('');
+
+  const thead = document.querySelector('#diseaseTable thead tr');
+  if(thead) thead.innerHTML = `<th>#</th><th>Disease</th><th class="y25">2025</th><th class="y26">2026</th><th>Δ</th>`;
+}
+
+function applyCompare() {
+  const mf = document.getElementById('cMonthFrom').value;
+  const mt = document.getElementById('cMonthTo').value;
+  const dept = document.getElementById('cDept').value;
+  const s25 = document.getElementById('chk2025').checked;
+  const s26 = document.getElementById('chk2026').checked;
+
+  const r25 = filterData(allData,{year:2025,monthFrom:mf,monthTo:mt,dept});
+  const r26 = filterData(allData,{year:2026,monthFrom:mf,monthTo:mt,dept});
+  const a25 = agg(r25), a26 = agg(r26);
+  const t25 = buildTrend(r25,mf,mt), t26 = buildTrend(r26,mf,mt);
+
+  document.getElementById('headerTitle').textContent = `Year Comparison Report — ${MONTHS[mf-1]}–${MONTHS[mt-1]} 2025 vs 2026`;
+  document.getElementById('showingLabelCmp').textContent = `${MONTHS[mf-1]} – ${MONTHS[mt-1]} | 2025 vs 2026`;
+
+  // KPIs
+  [[a25.total,a26.total],[a25.admit,a26.admit],[a25.male,a26.male],[a25.female,a26.female]].forEach(([v25,v26],i)=>{
+    const e25=document.getElementById(`ck${i}_25`), e26=document.getElementById(`ck${i}_26`), ed=document.getElementById(`ck${i}_d`);
+    if(!e25) return;
+    e25.textContent = s25?fmt(v25):'—';
+    e26.textContent = s26?fmt(v26):'—';
+    if(s25&&s26&&v25>0){ const p=(((v26-v25)/v25)*100).toFixed(1); const up=+p>=0; ed.innerHTML=`<span class="${up?'delta-up':'delta-dn'}">${up?'▲':'▼'}${Math.abs(p)}%</span>`; }
+    else ed.textContent='—';
+  });
+
+  // Trend
+  document.getElementById('trendTitle').textContent = 'Monthly Trend — 2025 vs 2026 Total OPD';
+  const labels = t25.ms.length ? t25.ms : t26.ms;
+  renderLine('trendChart', labels, [
+    {label:'2025', data:s25?t25.totals:[], borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.08)', fill:true, tension:0.4, pointRadius:3},
+    {label:'2026', data:s26?t26.totals:[], borderColor:'#f97316', backgroundColor:'rgba(249,115,22,0.08)', fill:true, tension:0.4, pointRadius:3}
+  ]);
+
+  // Donut pairs
+  const pairData = [
+    {labels:['Old','New'], v25:[a25.old,a25.new], v26:[a26.old,a26.new]},
+    {labels:['Male','Female','Unk'], v25:[a25.male,a25.female,a25.unk], v26:[a26.male,a26.female,a26.unk]},
+    {labels:['Res','Exp','Tour'], v25:[a25.res,a25.exp,a25.tour], v26:[a26.res,a26.exp,a26.tour]},
+    {labels:['Loc','Ins','Con','Wel','Sel','Jap','CO','WD','Oth'],
+      v25:[a25.pLoc,a25.pIns,a25.pCon,a25.pWel,a25.pSel,a25.pJap,a25.pCo,a25.pWD,a25.pOth],
+      v26:[a26.pLoc,a26.pIns,a26.pCon,a26.pWel,a26.pSel,a26.pJap,a26.pCo,a26.pWD,a26.pOth]},
+    {labels:['Ped','Med','OB','HP','WC','MC','Sur','ENT','GI','Oth'],
+      v25:[a25.dPed,a25.dMed,a25.dOB,a25.dHP,a25.dWC,a25.dMC,a25.dSur,a25.dENT,a25.dGI,a25.dOth],
+      v26:[a26.dPed,a26.dMed,a26.dOB,a26.dHP,a26.dWC,a26.dMC,a26.dSur,a26.dENT,a26.dGI,a26.dOth]}
+  ];
+  pairData.forEach((p,i)=>{
+    renderDonut(`dp${i}_25`,p.labels,s25?p.v25:p.v25.map(()=>0),PALETTE);
+    renderDonut(`dp${i}_26`,p.labels,s26?p.v26:p.v26.map(()=>0),PALETTE);
+  });
+
+  // Age grouped bar
+  renderGroupedBar('barAge',['<4','4-14','15-24','25-34','35-44','45-54','55-64','65-74','>74'],
+    s25?a25.a:null, s26?a26.a:null, '#3b82f6','#f97316');
+
+  // Disease compare table
+  const dm={};
+  a25.diseases.forEach(d=>{dm[d.name]={name:d.name,c25:d.count,c26:0}});
+  a26.diseases.forEach(d=>{ if(dm[d.name])dm[d.name].c26=d.count; else dm[d.name]={name:d.name,c25:0,c26:d.count}; });
+  const combined = Object.values(dm).sort((a,b)=>(b.c25+b.c26)-(a.c25+a.c26)).slice(0,10);
+  document.getElementById('diseaseTbody').innerHTML = combined.map((d,i)=>{
+    const rk=i+1, cls=rk<=3?`r${rk}`:'rn';
+    const diff=d.c26-d.c25;
+    const ds=diff>0?`<span class="delta-up">▲${diff}</span>`:diff<0?`<span class="delta-dn">▼${Math.abs(diff)}</span>`:'—';
+    return `<tr><td><span class="rank-badge ${cls}">${rk}</span></td><td style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${d.name}">${d.name}</td><td style="color:var(--c1);font-weight:700;">${s25?d.c25.toLocaleString():'—'}</td><td style="color:var(--c2);font-weight:700;">${s26?d.c26.toLocaleString():'—'}</td><td>${ds}</td></tr>`;
+  }).join('');
+}
+
+function resetCompare() {
+  document.getElementById('cMonthFrom').value=1;
+  document.getElementById('cMonthTo').value=12;
+  document.getElementById('cDept').value='All';
+  document.getElementById('chk2025').checked=true;
+  document.getElementById('chk2026').checked=true;
+  applyCompare();
+}
+
+// ============================================================
+// CHART RENDERERS
+// ============================================================
+function destroyChart(id) { if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+function renderDonut(id, labels, data, colors) {
+  destroyChart(id);
+  const c = document.getElementById(id);
+  if(!c) return;
+  charts[id] = new Chart(c.getContext('2d'), {
+    type:'doughnut',
+    data:{labels, datasets:[{data, backgroundColor:colors.slice(0,data.length), borderWidth:1, borderColor:'#fff'}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:{duration:400}, cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{font:{size:7.5,family:'Sarabun'},padding:3,boxWidth:8}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed.toLocaleString()}`}}}}
+  });
+}
+
+function renderBar(id, labels, data, color) {
+  destroyChart(id);
+  const c = document.getElementById(id);
+  if(!c) return;
+  charts[id] = new Chart(c.getContext('2d'), {
+    type:'bar',
+    data:{labels, datasets:[{data, backgroundColor:color, borderRadius:3, borderSkipped:false}]},
+    options:{responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:8,family:'Sarabun'}}},
+        y:{grid:{color:'#f1f5f9'},ticks:{font:{size:8,family:'Sarabun'},maxTicksLimit:4}}}}
+  });
+}
+
+function renderLine(id, labels, datasets) {
+  destroyChart(id);
+  const c = document.getElementById(id);
+  if(!c) return;
+  charts[id] = new Chart(c.getContext('2d'), {
+    type:'line', data:{labels,datasets},
+    options:{responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      plugins:{legend:{position:'top',align:'end',labels:{font:{size:9,family:'Sarabun'},padding:8,boxWidth:12}}},
+      scales:{x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:9,family:'Sarabun'}}},y:{display:false}}}
+  });
+}
+
+function renderGroupedBar(id, labels, d1, d2, c1, c2) {
+  destroyChart(id);
+  const c = document.getElementById(id);
+  if(!c) return;
+  const ds=[];
+  if(d1) ds.push({label:'2025',data:d1,backgroundColor:c1,borderRadius:2});
+  if(d2) ds.push({label:'2026',data:d2,backgroundColor:c2,borderRadius:2});
+  charts[id] = new Chart(c.getContext('2d'), {
+    type:'bar', data:{labels,datasets:ds},
+    options:{responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      plugins:{legend:{position:'top',align:'end',labels:{font:{size:9},padding:6,boxWidth:10}}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:8}}},y:{grid:{color:'#f1f5f9'},ticks:{font:{size:8},maxTicksLimit:4}}}}
+  });
+}
+
+// ============================================================
+// DISEASE TABLE
+// ============================================================
+function renderDiseaseTable(diseases) {
+  lastDiseases = diseases;
+  renderDiseaseRows();
+}
+
+function renderDiseaseRows() {
+  const sorted = [...lastDiseases].sort((a,b)=>{
+    if(diseaseSort.key==='name') return diseaseSort.asc?a.name.localeCompare(b.name):b.name.localeCompare(a.name);
+    return diseaseSort.asc?a.count-b.count:b.count-a.count;
+  });
+  document.getElementById('diseaseTbody').innerHTML = sorted.map((d,i)=>{
+    const rk=i+1, cls=rk<=3?`r${rk}`:'rn';
+    return `<tr><td><span class="rank-badge ${cls}">${rk}</span></td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${d.name}">${d.name}</td><td style="font-weight:700;">${d.count.toLocaleString()}</td></tr>`;
+  }).join('');
+}
+
+function sortDisease(key) {
+  if(diseaseSort.key===key) diseaseSort.asc=!diseaseSort.asc;
+  else { diseaseSort.key=key; diseaseSort.asc=false; }
+  if(mode==='single' && lastDiseases.length) renderDiseaseRows();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function fmt(n) {
+  if(!n) return '0';
+  if(n>=1000000) return (n/1000000).toFixed(1)+'M';
+  if(n>=1000) return (n/1000).toFixed(1)+'K';
+  return n.toLocaleString();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load', fetchData);
+</script>
+</body>
+</html>
